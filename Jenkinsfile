@@ -12,7 +12,7 @@ pipeline {
             steps {
 
                 checkout scm
-                sh 'Repository checked out successfully'
+                echo 'Repository checked out successfully'
                 sh 'git rev-parse --short HEAD'
             }
         }
