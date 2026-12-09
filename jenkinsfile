@@ -18,6 +18,27 @@ pipeline {
         }
     }
 
+    stage ('Install Dependencies') {
+        
+        steps {
+
+            sh '''
+            echo "Python Version:"
+            python3 --version
+
+            echo "Create Virtual Environment..."
+            python3 -m venv .venv
+
+            echo "Installing Dependencies..."
+            .venv/bin/python -m pip install --upgrade pip
+
+            .venv/bin/python -m pip install -r requirements.txt
+            
+            '''
+
+        }
+    }
+
     post {
 
         success {
