@@ -1,4 +1,5 @@
 pipeline {
+
     agent any
 
     options {
@@ -12,8 +13,31 @@ pipeline {
             steps {
 
                 checkout scm
+
                 echo 'Repository checked out successfully'
+
                 sh 'git rev-parse --short HEAD'
+            }
+        }
+
+        stage('Install Dependencies') {
+
+            steps {
+
+                sh '''
+                    echo "Python Version:"
+                    python3 --version
+
+                    echo "Creating Virtual Environment..."
+
+                    python3 -m venv .venv
+
+                    echo "Installing Dependencies..."
+
+                    .venv/bin/python -m pip install --upgrade pip
+
+                    .venv/bin/python -m pip install -r requirements.txt
+                '''
             }
         }
     }
@@ -21,13 +45,11 @@ pipeline {
     post {
 
         success {
-            echo 'pipeline completed successfully!'
+            echo 'Pipeline completed successfully!'
         }
 
         failure {
-            echo 'Pipeline Failed! Check the logs.'
+            echo 'Pipeline failed! Check the logs.'
         }
     }
-
 }
-
