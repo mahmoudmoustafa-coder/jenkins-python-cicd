@@ -4,3 +4,14 @@
 perf-tests/*-report.html
 perf-tests/*-report.json
 perf-tests/*-results.jsonl
+
+# Generated build artifacts
+build-info.json
+server.crt
+server.key
+
+# Python cache and virtual environments
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
