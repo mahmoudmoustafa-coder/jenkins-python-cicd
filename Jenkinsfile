@@ -41,6 +41,30 @@ pipeline {
             }
         }
 
+        stage ('Generate Build Files...') {
+            steps {
+                sh '''
+                    set -eu
+
+                    echo "Generatre SSL certificates..."
+                    bash ./generate-ssl-certs.sh
+
+                    echo "Generate Build Information..."
+                    bash ./generate-build-info.sh
+
+                    echo "Checking Generated Files..."
+                    ls -l build-info.json server.crt server.key
+
+                    echo "Build Information:"
+                    cat build-info.json
+
+                    echo "SSL Certificate information:"
+                    openssl x509 -in server.crt -noout -subject -dates
+                
+                '''
+            }
+        }
+
         stage ('Run Tests') {
             steps {
                 sh '''
