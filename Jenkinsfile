@@ -40,6 +40,16 @@ pipeline {
                 '''
             }
         }
+
+        stage ('Run Tests') {
+            steps {
+                sh '''
+                    echo "Running Automated Tests..."
+                    .venv/bin/python -m pytest -v
+                
+                '''
+            }
+        }
     }
 
     post {
