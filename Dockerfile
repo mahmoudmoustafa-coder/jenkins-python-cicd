@@ -11,8 +11,6 @@ ENV APP_HOME=/app
 
 COPY app/* $APP_HOME/app/
 COPY build-info.json $APP_HOME
-COPY server.crt $APP_HOME
-COPY server.key $APP_HOME
 
 EXPOSE 8080
 EXPOSE 8443

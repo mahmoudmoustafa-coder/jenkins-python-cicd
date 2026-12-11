@@ -41,26 +41,23 @@ pipeline {
             }
         }
 
-        stage ('Generate Build Files...') {
+        stage ('Generate Build Info...') {
             steps {
                 sh '''
                     set -eu
 
-                    echo "Generatre SSL certificates..."
-                    bash ./generate-ssl-certs.sh
+                    echo "Removing Old TLS Artifacts..."
+                    rm -f server.crt server.key
 
-                    echo "Generate Build Information..."
+                    echo "Generating Build Information..."
                     bash ./generate-build-info.sh
 
-                    echo "Checking Generated Files..."
-                    ls -l build-info.json server.crt server.key
+                    echo "Checking Generated File..."
+                    test -s build-info.json
 
                     echo "Build Information:"
                     cat build-info.json
 
-                    echo "SSL Certificate information:"
-                    openssl x509 -in server.crt -noout -subject -dates
-                
                 '''
             }
         }
@@ -87,6 +84,16 @@ pipeline {
                     echo "Building Docker Image..."
 
                     docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+
+                    echo "Checking Image Security..."
+
+                    docker run --rm --entrypoint /bin/bash \
+                        "${IMAGE_NAME}:${IMAGE_TAG}" \
+                        -c 'test ! -e /app/server.key && test ! -e /app/server.crt'
+
+                    echo "TLS Certificate and Private Key are not included in the image!"
+                    
+
 
                     echo "Verifying Docker Image..."
 
