@@ -74,6 +74,30 @@ pipeline {
                 '''
             }
         }
+
+        stage ('Build Docker Image') {
+            steps {
+                sh '''
+
+                    set -eu
+
+                    IMAGE_NAME="flask-app-example"
+                    IMAGE_TAG="build-${BUILD_NUMBER}"
+                    
+                    echo "Building Docker Image..."
+
+                    docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+
+                    echo "Verifying Docker Image..."
+
+                    docker image inspect "${IMAGE_NAME}:${IMAGE_TAG}" \
+                        --format='Image ID: {{.Id}}'
+
+                    docker images "${IMAGE_NAME}:${IMAGE_TAG}"
+
+                '''
+            }
+        }
     }
 
     post {
