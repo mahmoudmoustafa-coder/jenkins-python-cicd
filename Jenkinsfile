@@ -98,6 +98,58 @@ pipeline {
                 '''
             }
         }
+
+        stage ('Run Container & Smoke Test') {
+            steps {
+                sh '''
+
+                    set -eu
+
+                    IMAGE_NAME="flask-app-examble"
+                    IMAGE_TAG="build-${BUILD_NUMBER}"
+                    CONTAINER_NAME="flask-app-${BUILD_NUMBER}"
+
+                    echo "Starting Docker Container..."
+
+                    docker run -d --name "$CONTAINER_NAME" \
+                        "$IMAGE_NAME:$IMAGE_TAG"
+                    
+                    cleanup() {
+                        echo "Removing Test Container..."
+                        docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true         
+                    }
+
+                    trap cleanup EXIT
+
+                    echo "Waiting For Application..."
+
+                    for attempt in $(seq 1 15); do
+                        if docker exec "$CONTAINER_NAME" \
+                            curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+
+                            echo "Application is responding!"
+                            break
+                        fi
+
+                        if [ "$attempt" -eq 15 ]; then
+                            echo "Application Failed to start!"
+                            docker logs "$CONTAINER_NAME"
+                            exit 1
+                        fi
+
+                        sleep 2
+                    done
+
+                    echo "Testing Build Info Endpoint..."
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/build-info
+                    
+                    echo
+                    echo "Smoke Test Passed!"
+                
+                '''
+            }
+        }
     }
 
     post {
