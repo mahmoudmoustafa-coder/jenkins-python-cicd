@@ -105,9 +105,16 @@ pipeline {
 
                     set -eu
 
-                    IMAGE_NAME="flask-app-examble"
+                    IMAGE_NAME="flask-app-example"
                     IMAGE_TAG="build-${BUILD_NUMBER}"
                     CONTAINER_NAME="flask-app-${BUILD_NUMBER}"
+
+                    cleanup() {
+                        echo "Removing Test Container..."
+                        docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true         
+                    }
+
+                    trap cleanup EXIT
 
                     echo "Starting Docker Container..."
 
@@ -118,8 +125,6 @@ pipeline {
                         echo "Removing Test Container..."
                         docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true         
                     }
-
-                    trap cleanup EXIT
 
                     echo "Waiting For Application..."
 
