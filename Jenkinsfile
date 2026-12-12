@@ -162,6 +162,65 @@ pipeline {
                 '''
             }
         }
+
+        stage ('Push To Docker Hub') {
+            steps {
+                withCredentials([usernamepassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USERNAME',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+
+                    sh '''
+                        set -eu
+                        set +x
+
+                        IMAGE_NAME="flask-app-example"
+                        IMAGE_TAG="build-${BUILD_NUMBER}"
+
+                        HUB_IMAGE="${DOCKERHUB_USERNAME}/jenkins-python-cicd"
+
+                        echo "Tagging Image for Docker Hub..."
+
+                        docker tag "${IMAGE_NAME}:${IMAGE_TAG}" \
+                            "${HUB_IMAGE}:${IMAGE_TAG}"
+
+                        docker tag "${DOCKER_NAME}:${DOCKER_TAG}" \
+                            "${HUB_IMAGE}:latest"
+
+                        echo "Preparing Temporary Docker Credentials..."
+
+                        umask 077
+                        export DOCKER_CONFIG="$(mktemp -d)"
+
+                        cleanup_docker_auth() {
+                            docker logout >/dev/null 2>&1 || true
+                            rm -rf "$DOCKER_CONFIG"
+                        }
+
+                        trap cleanup_docker_auth EXIT
+
+                        printf '%s' "$DOCKERHUB_TOKEN" | \
+                            docker login \
+                            --username "$DOCKERHUB_USERNAME" \
+                            --password-stdin
+
+                        
+                        echo "Pushing Versioned Image..."
+
+                        docker push  "${HUB_IMAGE}:${IMAGE_TAG}"
+
+                        echo "Pushing Latest Image..."
+
+                        docker push "${HUB_IMAGE}:latest"
+
+                        echo "Image Pushed Successfully!"
+                        
+                    
+                    '''
+                }
+            }
+        }
     }
 
     post {
