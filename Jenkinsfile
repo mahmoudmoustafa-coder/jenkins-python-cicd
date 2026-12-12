@@ -185,7 +185,7 @@ pipeline {
                         docker tag "${IMAGE_NAME}:${IMAGE_TAG}" \
                             "${HUB_IMAGE}:${IMAGE_TAG}"
 
-                        docker tag "${DOCKER_NAME}:${DOCKER_TAG}" \
+                        docker tag "${HUB_IMAGE}:${DOCKER_TAG}" \
                             "${HUB_IMAGE}:latest"
 
                         echo "Preparing Temporary Docker Credentials..."
