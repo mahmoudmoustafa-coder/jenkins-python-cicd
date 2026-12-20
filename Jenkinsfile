@@ -127,11 +127,7 @@ pipeline {
 
                     docker run -d --name "$CONTAINER_NAME" \
                         "$IMAGE_NAME:$IMAGE_TAG"
-                    
-                    cleanup() {
-                        echo "Removing Test Container..."
-                        docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true         
-                    }
+
 
                     echo "Waiting For Application..."
 
@@ -185,7 +181,7 @@ pipeline {
                         docker tag "${IMAGE_NAME}:${IMAGE_TAG}" \
                             "${HUB_IMAGE}:${IMAGE_TAG}"
 
-                        docker tag "${HUB_IMAGE}:${DOCKER_TAG}" \
+                        docker tag "${IMAGE_NAME}:${IMAGE_TAG}" \
                             "${HUB_IMAGE}:latest"
 
                         echo "Preparing Temporary Docker Credentials..."
