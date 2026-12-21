@@ -151,6 +151,21 @@ pipeline {
                     echo "Testing Build Info Endpoint..."
                     docker exec "$CONTAINER_NAME" \
                         curl -fsS http://127.0.0.1:8080/build-info
+
+                    
+                    echo "Testing Readiness Probe...."
+
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/probe/ready
+
+                    echo 
+
+                    echo "Testing Liveness Probe...."
+
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/probe/live
+
+                    echo 
                     
                     echo
                     echo "Smoke Test Passed!"
