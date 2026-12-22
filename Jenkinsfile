@@ -4,6 +4,7 @@ pipeline {
 
     options {
         skipDefaultCheckout(true)
+        disableConcurrentBuilds()
     }
 
     stages {
@@ -228,6 +229,114 @@ pipeline {
                         echo "Image Pushed Successfully!"
                         
                     
+                    '''
+                }
+            }
+        }
+
+        stage('Pull & Candidate Test') {
+
+            steps {
+
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USERNAME',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+
+                    sh '''
+                        set -eu
+                        set +x
+
+                        IMAGE_TAG="build-${BUILD_NUMBER}"
+                        HUB_IMAGE="${DOCKERHUB_USERNAME}/jenkins-python-cicd"
+
+                        CANDIDATE_NAME="jenkins-python-cicd-candidate"
+                        CANDIDATE_PORT="8082"
+
+                        echo "Preparing Temporary Docker Credentials..."
+
+                        umask 077
+                        export DOCKER_CONFIG="$(mktemp -d)"
+
+                        cleanup() {
+                            echo "Cleaning Up Candidate Container..."
+
+                            docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true
+
+                            docker logout >/dev/null 2>&1 || true
+
+                            rm -rf "$DOCKER_CONFIG"
+                        }
+
+                        trap cleanup EXIT
+
+                        echo "Logging in to Docker hub..."
+
+                        printf '%s' "$DOCKERHUB_TOKEN" | \
+                            docker login \
+                            --username "$DOCKERHUB_USERNAME" \
+                            --password-stdin
+
+                        echo "Pulling Docker Image..."
+
+                        docker pull "${HUB_IMAGE}:${IMAGE_TAG}"
+
+                        echo "Starting Candidate container...."
+
+                        docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true
+
+                        docker run -d \
+                            --name "$CANDIDATE_NAME" \
+                            --restart no \
+                            -p "${CANDIDATE_PORT}:8080" \
+                            "${HUB_IMAGE}:${IMAGE_TAG}"
+
+                        echo "Waiting for candidate application..."
+
+                        for attempt in $(seq 1 15); do
+
+                            if curl -fsS \
+                                "http://127.0.0.1:${CANDIDATE_PORT}/" \
+                                >/dev/null 2>&1; then
+
+                                echo "Candidate Application is responding!"
+                                break
+                            fi
+
+                            if [ "$attempt" -eq 15 ]; then
+
+                                echo "Candidate Application Failed!"
+
+                                docker logs "$CANDIDATE_NAME"
+
+                                exit 1
+                            fi
+
+                            sleep 2
+                        done
+
+
+                        echo "Testing Application Endpoints..."
+
+                        for endpoint in \
+                            "/" \
+                            "/build-info" \
+                            "/probe/ready" \
+                            "/probe/live"
+                        do
+
+                            echo "Testing ${endpoint}..."
+
+                            curl -fsS \
+                                "http://127.0.0.1:${CANDIDATE_PORT}${endpoint}"
+
+                            echo
+                        done
+
+                        echo "Candidate Test Passed!"
+
+
                     '''
                 }
             }
