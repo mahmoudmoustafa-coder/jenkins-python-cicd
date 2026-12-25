@@ -350,7 +350,7 @@ pipeline {
 
                     IMAGE="mahmoudelelfat/jenkins-python-cicd:build-${BUILD_NUMBER}"
 
-                    CONTAINER_NAME="flask-app-production"
+                    CONTAINER_NAME="jenkins-python-cicd-app"
 
                     HOST_PORT="8081"
                     CONTAINER_PORT="8080"
