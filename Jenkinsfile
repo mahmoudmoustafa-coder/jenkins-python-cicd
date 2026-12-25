@@ -341,6 +341,191 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy To Ubuntu') {
+            steps {
+                sh '''
+
+                    set -eu
+
+                    IMAGE="mahmoudelelfat/jenkins-python-cicd:build-${BUILD_NUMBER}"
+
+                    CONTAINER_NAME="flask-app-production"
+
+                    HOST_PORT="8081"
+                    CONTAINER_PORT="8080"
+
+                    OLD_IMAGE=""
+
+                    echo "Checking Docker Image..."
+
+                    docker image inspect "$IMAGE" >/dev/null
+
+                    echo "Checking Existing Deployment..."
+
+                    if docker container inspect "$CONTAINER_NAME" >/dev/null 2>&1; then
+
+                        OLD_IMAGE=$(docker inspect \
+                            --format='{{.Config.Image}}' "$CONTAINER_NAME")
+
+                        echo "Previous Image: $OLD_IMAGE"
+                    
+                    else
+
+                        echo "No previous Deployment found."
+                    
+                    fi
+
+                    rollback_deployment() {
+
+                        DEPLOY_STATUS=$? 
+
+                        trap - EXIT
+
+                        if [ "$DEPLOY_STATUS" -ne 0 ]; then
+
+                            echo "Deployment Failed!"
+                            echo "Starting Rollback..."
+
+                            docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+
+                            if [ -n "$OLD_IMAGE" ]; then
+
+                                echo "Restoring Previous Version..."
+
+                                docker run -d \
+                                    --restart unless-stopped \
+                                    --name "$CONTAINER_NAME" \
+                                    -p "127.0.0.1:${HOST_PORT}:${CONTAINER_PORT}" \
+                                    "$OLD_IMAGE" || true
+                            
+                            else
+
+                                echo "NO previous version Available"
+                            
+                            fi
+                         
+                        fi
+
+                        exit "$DEPLOY_STATUS"
+
+                    }
+
+                    trap rollback_deployment EXIT
+
+                    if [ -n "$OLD_IMAGE" ]; then
+
+                        echo "Removing Previous Container..."
+
+                        docker rm -f "$CONTAINER_NAME"
+
+                    fi
+
+                    echo "Deploying New Application..."
+
+                    docker run -d \
+                        --restart unless-stopped \
+                        --name "$CONTAINER_NAME" \
+                        -p "127.0.0.1:${HOST_PORT}:${CONTAINER_PORT}" \
+                        "$IMAGE"
+
+                    echo "Waiting For Application..."
+
+                    for attempt in $(seq 1 15); do
+
+                        if docker exec "$CONTAINER_NAME" \
+                            curl -fsS http://127.0.0.1:8080/ >/dev/null 2>&1; then
+
+                            echo "Application Started Successfully!"
+                            break
+                        fi
+
+                        if [ "$attempt" -eq 15 ]; then
+
+                            echo "Application Failed to start!"
+
+                            docker logs "$CONTAINER_NAME"
+
+                            exit 1
+                        
+                        fi
+
+                        sleep 2
+                    done
+
+                    echo "Checking Application Endpoints..."
+
+                    echo "Testing Home Endpoints"
+
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/
+
+                    echo
+
+                    echo "Testing Build Info..."
+
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/build-info
+
+                    echo 
+
+                    echo "Testing Readiness probe..."
+
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/probe/ready
+                    
+                    echo 
+
+                    echo "Testing Liveness Probe..."
+
+                    docker exec "$CONTAINER_NAME" \
+                        curl -fsS http://127.0.0.1:8080/probe/live
+                    
+                    echo 
+
+                    echo "Checking Host Access..."
+
+                    for attempt in $(seq 1 10); do
+
+                        if curl -fsS \
+                            "http://127.0.0.1:${HOST_PORT}/" >/dev/null/ 2>&1; then
+                            
+                            echo "Application is reachable from ubuntu Host!"
+                            break
+                        
+                        fi
+
+                        if [ "$attempt" -eq 10 ]; then
+
+                            echo "Application is not reachable throught host port!"
+
+                            exit 1
+                        
+                        fi
+
+                        sleep 1
+                    
+                    done
+
+                    echo "Testing Host Build Info..."
+
+                    curl -fsS "http://127.0.0.1:${HOST_PORT}/build-info"
+
+                    echo
+
+
+                    echo "Checking Published Port...."
+
+                    docker port "$CONTAINER_NAME" 8080/tcp
+
+                    echo "Deployment Completed Successfully!"
+
+                    trap - EXIT
+
+                '''
+            }
+        }
+
     }
 
     post {
