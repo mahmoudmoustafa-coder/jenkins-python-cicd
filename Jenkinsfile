@@ -488,7 +488,8 @@ pipeline {
                     for attempt in $(seq 1 10); do
 
                         if curl -fsS \
-                            "http://127.0.0.1:${HOST_PORT}/" >/dev/null/ 2>&1; then
+                            "http://127.0.0.1:${HOST_PORT}/" \
+                            >/dev/null 2>&1; then
                             
                             echo "Application is reachable from ubuntu Host!"
                             break
