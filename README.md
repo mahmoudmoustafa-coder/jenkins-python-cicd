@@ -105,3 +105,4 @@ See [perf-tests](perf-tests) for the scenarios and details.
 Please raise issue or pull request? Thanks.
 
 Have fun!
+Jenkins SCM Polling is enabled.
