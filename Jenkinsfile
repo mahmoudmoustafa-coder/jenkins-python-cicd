@@ -398,6 +398,17 @@ pipeline {
                     
                     fi
 
+                    if [ -n "$OLD_IMAGE" ]; then
+
+                        echo "Preserving Previous Image For Rollback..."
+
+                        docker image inspect "$OLD_IMAGE" >/dev/null
+
+                        docker tag "$OLD_IMAGE" \
+                            "mahmoudelelfat/jenkins-python-cicd:rollback"
+
+                    fi
+
                     rollback_deployment() {
 
                         DEPLOY_STATUS=$? 
@@ -544,6 +555,109 @@ pipeline {
                     echo "Deployment Completed Successfully!"
 
                     trap - EXIT
+
+                '''
+            }
+        }
+
+        stage('Cleanup Old Docker Images') {
+            steps {
+
+                sh '''
+
+                    set -eu
+
+                    HUB_IMAGE="mahmoudelelfat/jenkins-python-cicd"
+                    LOCAL_IMAGE="flask-app-example"
+
+                    CURRENT_IMAGE="${HUB_IMAGE}:build-${BUILD_NUMBER}"
+                    ROLLBACK_IMAGE="${HUB_IMAGE}:rollback"
+
+                    CONTAINER_NAME="jenkins-python-cicd-app"
+
+                    echo "Verifying Current Deployment..."
+
+                    RUNNING_IMAGE_ID=$(docker inspect \
+                        --format='{{.Image}}' "$CONTAINER_NAME")
+
+                    CURRENT_IMAGE_ID=$(docker image inspect \
+                        --format='{{.Id}}' "$CURRENT_IMAGE")
+
+                    if [ "$RUNNING_IMAGE_ID" != "$CURRENT_IMAGE_ID" ]; then
+
+                        echo "ERROR: Running Image Does not match current build!"
+
+                        exit 1
+
+                    fi
+
+                    echo "Current Deployment Verified!"
+
+                    ROLLBACK_IMAGE_ID=""
+
+                    if docker image inspect "$ROLLBACK_IMAGE" >/dev/null 2>&1; then
+
+                        ROLLBACK_IMAGE_ID=$(docker image inspect \
+                            --format='{{.Id}}' "$ROLLBACK_IMAGE")
+
+                        echo "Rollback image found!"
+
+                    else
+
+                        echo "No Rollback image found."
+
+                    fi
+
+                    echo "Starting Docker Image Cleanup..."
+
+                    for REPOSITORY in "$LOCAL_IMAGE" "$HUB_IMAGE"; do
+
+                        echo "Checking Repository: $REPOSITORY"
+
+                        docker image ls \
+                            --format '{{.Repository}}:{{.Tag}}' \
+                            "$REPOSITORY" |
+                        while IFS= read -r IMAGE_REF; do
+
+                            [ -n "$IMAGE_REF" ] || continue
+
+                            IMAGE_ID=$(docker image inspect \
+                                --format='{{.Id}}' "$IMAGE_REF")
+
+                            if [ "$IMAGE_ID" = "$CURRENT_IMAGE_ID" ]; then
+
+                                echo "Keeping Current Image: $IMAGE_REF"
+
+                                continue
+
+                            fi
+
+                            if [ -n "$ROLLBACK_IMAGE_ID" ] && \
+                                [ "$IMAGE_ID" = "$ROLLBACK_IMAGE_ID" ]; then
+
+                                echo "Keeping Rollback image: $IMAGE_REF"
+
+                                continue
+
+                            fi
+
+                            echo "Removing Old image tag: $IMAGE_REF"
+
+                            docker image rm "$IMAGE_REF" || \
+                                echo "WARNING: Could not Remove $IMAGE_REF"
+
+                        done
+
+                    done
+
+                    echo "Docker Image Cleanup Completed!"
+
+                    echo "Remaining Application Images:"
+
+                    docker images "$LOCAL_IMAGE"
+
+                    docker images "$HUB_IMAGE"
+
 
                 '''
             }
