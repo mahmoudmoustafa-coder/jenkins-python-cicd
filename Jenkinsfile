@@ -65,11 +65,32 @@ pipeline {
 
         stage ('Run Tests') {
             steps {
-                sh '''
-                    echo "Running Automated Tests..."
-                    .venv/bin/python -m pytest -v
-                
-                '''
+                script {
+                    def testStatus = sh(
+                        script: '''
+
+                        set -eu
+
+                        echo "Running Automated Tests..."
+
+                        mkdir -p reports
+
+                        .venv/bin/python -m pytest -v \
+                            --junitxml=reports/pytest.xml
+
+                        ''',
+                        returnStatus: true
+                    )
+
+                    junit testResults: 'reports/pytest.xml',
+                        allowEmptyResults: false
+
+                    if (testStatus != 0) {
+                        error('Automated Tests Failed!')
+                    }
+
+                }
+
             }
         }
 
